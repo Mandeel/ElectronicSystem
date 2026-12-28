@@ -1,0 +1,8 @@
+{
+    "name": "local/student-label-creator",
+    "description": "Generate printable student name labels from an Excel sheet (PHP port of the studentsChairLabelCreator Python script).",
+    "require": {
+        "php": ">=7.4",
+        "phpoffice/phpspreadsheet": "^1.29"
+    }
+}
