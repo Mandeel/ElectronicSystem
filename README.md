@@ -35,6 +35,26 @@ Then open http://localhost:8000 in your browser.
    choose "Save as PDF" there to get a PDF, or print directly, just like the
    Word → PDF step in `main2.py`.
 
+## Deploying to Fly.io
+This project includes a `Dockerfile` and `fly.toml` so Fly can build it
+(plain PHP with no vendor/ folder isn't auto-detected — the Dockerfile fixes
+that). From inside this folder:
+
+```
+fly launch --copy-config --name electronicsystem --region iad
+```
+
+If it already created the app earlier and just failed to detect the runtime,
+you can instead run:
+
+```
+fly deploy
+```
+
+Fly will build the Docker image (installing PhpSpreadsheet via Composer
+inside the image itself — you don't need `vendor/` locally for this), then
+serve the app on port 80 via Apache. No extra configuration needed.
+
 ## Notes / things you can tweak
 - `assets/watermark.png` is the logo used as the faint background image;
   replace it with a different file if you want another watermark.
