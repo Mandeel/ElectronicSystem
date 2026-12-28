@@ -3,6 +3,7 @@ FROM php:8.2-apache
 # PhpSpreadsheet needs zip + mbstring; xml/dom/gd come with the base image.
 RUN apt-get update && apt-get install -y \
         libzip-dev \
+        libonig-dev \
         unzip \
         git \
     && docker-php-ext-install zip mbstring \
