@@ -61,6 +61,53 @@ regenerable from an upload.
 4. Delete a batch any time — this does not touch the original Excel file,
    which is discarded right after import (only the parsed rows are kept).
 
+## Deploying on Fly.io
+
+The project now includes a `Dockerfile`, which is what Fly.io needs to
+build and run it (it can't auto-detect plain PHP without one).
+
+1. From the project folder, run:
+   ```bash
+   fly launch
+   ```
+   It will detect the `Dockerfile` this time, ask for an app name/region,
+   and generate a `fly.toml`. When it asks about a Postgres/Redis/etc.
+   database, decline — this app uses SQLite, no external database needed.
+
+2. **Important: attach a persistent volume.** Fly.io's container
+   filesystem is wiped on every redeploy, and `storage/database.sqlite` is
+   the only copy of your student data — without a volume, every deploy
+   erases it. Create and mount one:
+   ```bash
+   fly volumes create app_storage --size 1 --region <your region>
+   ```
+   Then in the generated `fly.toml`, add:
+   ```toml
+   [mounts]
+     source = "app_storage"
+     destination = "/var/www/html/storage"
+   ```
+
+3. Make sure `fly.toml` has:
+   ```toml
+   [http_service]
+     internal_port = 8080
+   ```
+   (matching the `EXPOSE 8080` / `CMD` in the Dockerfile).
+
+4. Deploy:
+   ```bash
+   fly deploy
+   ```
+
+5. Visit the app's `*.fly.dev` URL — the first load takes you to
+   **إنشاء حساب المدير الأول** (create the first admin account) just like
+   running it locally.
+
+If you redeploy later and the volume is attached correctly, your batches
+and admin account persist; if it's missing, you'll be back at the setup
+screen with an empty database.
+
 ## Project layout
 
 ```

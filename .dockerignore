@@ -1,0 +1,6 @@
+.git
+.gitignore
+storage/database.sqlite
+storage/uploads/*
+!storage/uploads/.gitkeep
+*.md
