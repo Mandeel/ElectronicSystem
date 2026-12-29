@@ -1,0 +1,8 @@
+# Only needed if your host won't let you set the document root to /public
+# directly (common on shared/cPanel hosting). It transparently serves
+# everything from the public/ folder instead.
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{REQUEST_URI} !^/public/
+    RewriteRule ^(.*)$ /public/$1 [L]
+</IfModule>

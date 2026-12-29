@@ -1,65 +1,121 @@
-# Student Label Creator (PHP)
+# نظام القسم — بطاقات أسماء الطلبة (Department System — Student Labels)
 
-A small local website that does what `main2.py` did: read a student list from an
-Excel file (Name, Stage, Department) and produce printable "name card" labels
-with the faded university logo as a watermark.
+A small PHP web app that replaces the old `main.py` / `main2.py` scripts:
+upload an Excel roster, and get printable name labels (with the university
+crest watermarked behind each one) in the browser — no desktop Word/Python
+step required.
 
-## 1. Requirements
-- PHP 7.4+ installed (`php -v` to check)
-- [Composer](https://getcomposer.org/) installed
+It's built as the **first service in a small internal system**, not a
+one-off script: there's a login, a dashboard, a SQLite database, and a
+`config/services.php` registry so you can bolt on more services later
+(attendance, grades, etc.) without restructuring anything.
 
-## 2. Install the Excel-reading library
-From inside this folder, run:
+## Requirements
 
-```
-composer require phpoffice/phpspreadsheet
-```
+- PHP 8.1 or later
+- Extensions: `pdo_sqlite`, `zip`, `simplexml` (part of the `xml` package),
+  and `mbstring` — all standard, and enabled by default on almost every
+  PHP install including shared hosting. On a bare Debian/Ubuntu box you may
+  need `apt install php-sqlite3 php-zip php-xml php-mbstring` explicitly.
+- No Composer, no `npm install`, no external services — everything needed
+  to read `.xlsx` files is written in plain PHP in `src/Core/XlsxReader.php`
 
-This creates a `vendor/` folder (not included here) that `index.php` needs.
+## Running it locally
 
-## 3. Run it locally
-```
-php -S localhost:8000
-```
-
-Then open http://localhost:8000 in your browser.
-
-## 4. Use it
-1. Click "Choose file" and select your `.xlsx` (e.g. `fuel stdns.xlsx` or
-   `drilling students.xlsx`), with headers in row 1 and data starting at row 2:
-   column A = Name, column B = Stage, column C = Department.
-2. Click "Generate Labels" — the page renders one card per student, two per
-   row, each with the faded watermark behind the text (matching the look of
-   `template.png` / `label_bg.png`).
-3. Click "Print / Save as PDF" (top right) to open the browser print dialog —
-   choose "Save as PDF" there to get a PDF, or print directly, just like the
-   Word → PDF step in `main2.py`.
-
-## Deploying to Fly.io
-This project includes a `Dockerfile` and `fly.toml` so Fly can build it
-(plain PHP with no vendor/ folder isn't auto-detected — the Dockerfile fixes
-that). From inside this folder:
-
-```
-fly launch --copy-config --name electronicsystem --region iad
+```bash
+php -S localhost:8000 -t public
 ```
 
-If it already created the app earlier and just failed to detect the runtime,
-you can instead run:
+Open `http://localhost:8000`. The first visit redirects you to **إنشاء
+حساب المدير الأول** (create the first admin account) — after that you're
+taken straight to the dashboard.
+
+## Deploying online
+
+1. Upload the whole project folder to your host.
+2. Point the domain's **document root at the `public/` folder**. If your
+   host doesn't let you change the document root (common on shared
+   hosting), leave the root `.htaccess` in place — it transparently routes
+   requests into `public/` for you, as long as `mod_rewrite` is on.
+3. Make sure `storage/` is writable by PHP (`chmod -R 775 storage` is
+   usually enough) — that's where `database.sqlite` and temporary uploads
+   live.
+4. Visit the site once to go through the first-admin setup.
+5. If the site lives in a sub-folder instead of a domain root (e.g.
+   `https://example.com/labels`), set `'base_url' => '/labels'` in
+   `config/app.php`.
+
+Student data stays in `storage/database.sqlite`. Back that file up the same
+way you'd back up any database — it's the only thing that isn't
+regenerable from an upload.
+
+## Using the labels service
+
+1. **قسم هندسة الحفر وإنتاج النفط والغاز → بطاقات أسماء الطلبة.**
+2. Give the batch a title and upload an `.xlsx` roster. Column headers can
+   be in any order and in English or Arabic — the importer recognizes
+   `name`/`الاسم`, `department`/`القسم`, and `stage`/`المرحلة`.
+3. Open the batch to review the roster, then **طباعة البطاقات** to open a
+   print-ready sheet (2 labels per row, A4). The browser's print dialog's
+   "Save as PDF" option produces a PDF without any extra setup.
+4. Delete a batch any time — this does not touch the original Excel file,
+   which is discarded right after import (only the parsed rows are kept).
+
+## Project layout
 
 ```
-fly deploy
+config/            Settings and the services registry
+database/          SQL schema (applied automatically on first run)
+src/
+  Core/            Config, Database (SQLite/PDO), Auth, Csrf, XlsxReader
+  Services/Labels/ Business logic for the labels service
+public/            Everything web-facing
+  index.php        Dashboard
+  login.php, setup.php, logout.php
+  partials/        Shared header/footer chrome
+  services/labels/ Routes for the labels service (index/upload/view/print/delete)
+  assets/          CSS + the university crest images
+storage/
+  database.sqlite  Created automatically
+  uploads/         Temporary holding spot for an upload mid-import
 ```
 
-Fly will build the Docker image (installing PhpSpreadsheet via Composer
-inside the image itself — you don't need `vendor/` locally for this), then
-serve the app on port 80 via Apache. No extra configuration needed.
+## Adding a new service later
 
-## Notes / things you can tweak
-- `assets/watermark.png` is the logo used as the faint background image;
-  replace it with a different file if you want another watermark.
-- Label size/columns/colors live in `style.css` (`.label-grid`, `.label`).
-- If you'd rather have 3-per-row or a different label size, change
-  `grid-template-columns` in `style.css`.
-- This reads whatever `.xlsx`/`.xls` file you upload each time — no need to
-  hardcode a filename like the Python scripts did.
+This is the part meant for when you turn this into a multi-service system:
+
+1. Create `public/services/<name>/` with its own `index.php` (and whatever
+   else it needs) — copy the shape of `public/services/labels/` as a
+   starting point.
+2. Add the business logic under `src/Services/<Name>/`.
+3. Add a table (or tables) to `database/schema.sql` if it needs storage.
+4. Add one entry to `config/services.php`:
+
+   ```php
+   [
+       'key'         => 'attendance',
+       'title'       => 'سجل الحضور',
+       'description' => '...',
+       'url'         => '/services/attendance/index.php',
+       'status'      => 'available',
+   ],
+   ```
+
+The dashboard and the sidebar both read that file automatically — nothing
+else needs to change, and existing services/data are untouched.
+
+## Notes / things you may want to change
+
+- **Authentication** is intentionally simple: one shared admin account
+  (more can be added directly in the `users` table). If several staff
+  members need their own logins, extend `Auth` with a users-management
+  page.
+- **Direct PDF export** isn't included — the browser's print-to-PDF covers
+  it without adding a dependency. If you later want the server to generate
+  PDFs itself (e.g. for emailing), a library like `dompdf` is the
+  lightest-weight add via Composer.
+- Label size, columns-per-row, and the 5&nbsp;MB upload limit are in
+  `config/app.php` under `label` and `max_upload_bytes`.
+- `config/services.php` ships with two "قيد الإعداد" (coming soon)
+  placeholder entries (attendance, grades) just to show the pattern —
+  edit or delete them whenever.
