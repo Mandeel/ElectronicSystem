@@ -8,9 +8,10 @@ FROM php:8.3-cli
 RUN apt-get update && apt-get install -y --no-install-recommends \
         libzip-dev \
         libxml2-dev \
+        libonig-dev \
         unzip \
     && docker-php-ext-install -j"$(nproc)" zip mbstring simplexml \
-    && apt-get purge -y --auto-remove libzip-dev libxml2-dev unzip \
+    && apt-get purge -y --auto-remove libzip-dev libxml2-dev libonig-dev unzip \
     && rm -rf /var/lib/apt/lists/*
 
 # Fails the build immediately, with a clear message, if anything the app
